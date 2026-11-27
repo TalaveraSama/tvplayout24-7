@@ -1,0 +1,55 @@
+<Window x:Class="Playout.StreamWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Transmisión"
+        Width="640"
+        Height="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Desk}"
+        Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI">
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Column="0" Margin="0,0,12,0">
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Content="Nuevo" Click="Add_Click" Style="{StaticResource Action}"/>
+                <Button Content="Quitar" Click="Remove_Click" Style="{StaticResource Action}" Margin="0"/>
+            </StackPanel>
+            <ListBox x:Name="DestinationList" DisplayMemberPath="Name" Background="{StaticResource Panel}" Foreground="{StaticResource Ink}" BorderBrush="{StaticResource Line}" SelectionChanged="Destination_Selected"/>
+        </DockPanel>
+        <StackPanel Grid.Column="1">
+            <TextBlock Text="Nombre" Foreground="{StaticResource Muted}"/>
+            <TextBox x:Name="NameBox" Margin="0,4,0,8"/>
+            <TextBlock Text="Plataforma" Foreground="{StaticResource Muted}"/>
+            <ComboBox x:Name="PlatformBox" Margin="0,4,0,8" SelectionChanged="Platform_Changed"/>
+            <TextBlock Text="Servidor" Foreground="{StaticResource Muted}"/>
+            <TextBox x:Name="ServerBox" Margin="0,4,0,8"/>
+            <TextBlock Text="Clave de emisión" Foreground="{StaticResource Muted}"/>
+            <PasswordBox x:Name="KeyBox" Margin="0,4,0,8" Background="#1C2030" Foreground="#E7ECF5" BorderBrush="#2C3348" Padding="6,4" CaretBrush="White"/>
+            <CheckBox x:Name="EnabledBox" Content="Enviar a este destino" Margin="0,0,0,8"/>
+            <Button Content="Aplicar cambios" Click="Apply_Click" Style="{StaticResource Action}" HorizontalAlignment="Left"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,0"
+                       Text="YouTube, Twitch y Facebook usan la clave del directo. vMix: pega su URL RTMP. OBS: fuente de medios, sin archivo local, dirección udp://127.0.0.1:9999. Puedes activar varias a la vez."/>
+        </StackPanel>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Cancelar" IsCancel="True" Style="{StaticResource Action}"/>
+                <Button Content="Guardar" Click="Save_Click" Style="{StaticResource Take}" Margin="0"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Video" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="BitrateBox" Width="176"/>
+                <TextBlock Text="  Audio delay (ms)" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="16,0,8,0"/>
+                <Slider x:Name="AudioDelaySlider" Width="140" Minimum="0" Maximum="400" Value="0" TickFrequency="40" IsSnapToTickEnabled="True" ValueChanged="AudioDelay_Changed"/>
+                <TextBlock x:Name="AudioDelayText" Text="0 ms" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Width="50" Margin="6,0,0,0"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

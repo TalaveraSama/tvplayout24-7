@@ -1,0 +1,48 @@
+PLayout 24/7 — EMISIÓN CONTINUA
+================================
+
+Qué hace
+--------
+Un vigilante (watchdog) mantiene Playout.exe abierto todo el tiempo:
+  - Si el programa se cierra (fallo, cierre accidental), lo vuelve a abrir en ~10 s.
+  - Si la ventana deja de responder 60 s, la cierra y la reinicia.
+  - Se inicia solo al encender Windows (tarea programada al iniciar sesión).
+  - Impide que el equipo entre en suspensión mientras Playout está abierto.
+
+Además, dentro de la app:
+  - Con "Automático" y "Repetir" activos, si no hay nada al aire, arranca solo
+    el siguiente programa en 8 s (continuidad tras un corte o un archivo dañado).
+  - Al abrir, se sincroniza con la hora y retoma el programa en curso.
+  - Los errores no abren ventanas que bloqueen la emisión; se registran en:
+      %LOCALAPPDATA%\Playout\errores.log     (errores)
+      %LOCALAPPDATA%\Playout\app.log         (inicio y cierre)
+      %LOCALAPPDATA%\Playout\watchdog.log    (reinicios)
+
+Instalar
+--------
+1. Asegúrate de que Playout funciona bien abriéndolo a mano.
+2. Ejecuta en PowerShell:
+     cd "C:\Users\Dororo\Documents\NGROK WORK\tvplayout\7\7\playout\watchdog"
+     powershell -ExecutionPolicy Bypass -File Instalar-24-7.ps1
+3. Comprueba: en el Programador de tareas debe existir "Playout 24-7".
+   El vigilante arranca en ese momento y cada vez que inicies sesión.
+
+Requisitos en el equipo de emisión
+----------------------------------
+  - Windows 10/11 de 64 bits.
+  - Que nadie cierre la sesión de Windows.
+  - Desactivar el apagado automático del disco/equipo en las opciones de energía
+    (la app evita la suspensión, pero no un apagado por batería).
+  - Z: u origen de medios debe estar disponible al arrancar; si no, los items
+    se marcan "Ausente" y la continuidad salta al siguiente.
+
+Quitar el modo 24/7
+-------------------
+     powershell -ExecutionPolicy Bypass -File Desinstalar-24-7.ps1
+
+Notas
+-----
+  - El vigilante usa publish\Playout.exe si existe; si no, dist\Playout-win-x64.
+  - Actualizar la app: cierra Playout, deja que el vigilante NO la abra
+    (o desinstala 24/7), copia el build nuevo y vuelve a instalar 24/7.
+  - Un apagado del equipo no se puede evitar: al volver, la tarea arranca de nuevo.

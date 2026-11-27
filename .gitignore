@@ -1,0 +1,25 @@
+# Compilados y artefactos de Visual Studio / .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+
+# Salidas de publicación e instaladores generados
+dist/
+publish/
+publish-next/
+installer/Output/
+*.msi
+*.exe
+*.pdb
+*.dll
+*.cache
+
+# Registros y archivos temporales locales
+*.log
+*.tmp
+*.bak
