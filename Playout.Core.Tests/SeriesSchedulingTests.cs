@@ -200,6 +200,25 @@ public class SeriesSchedulingTests
     }
 
     [Fact]
+    public void Series_slot_survives_a_session_json_round_trip()
+    {
+        var original = new SeriesSlot("Betty", @"C:\series\Betty", new TimeSpan(20, 30, 0), 2, 1, true, 1);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(new List<SeriesSlot> { original });
+        var restored = System.Text.Json.JsonSerializer.Deserialize<List<SeriesSlot>>(json);
+
+        Assert.NotNull(restored);
+        var slot = Assert.Single(restored!);
+        Assert.Equal(original.Name, slot.Name);
+        Assert.Equal(original.Root, slot.Root);
+        Assert.Equal(original.Start, slot.Start);
+        Assert.Equal(2, slot.PassesPerDay);
+        Assert.Equal(1, slot.EpisodesPerPass);
+        Assert.True(slot.RepeatSameDay);
+        Assert.Equal(1, slot.RepeatPassesPerDay);
+    }
+
+    [Fact]
     public void One_year_plan_builds_without_truncating()
     {
         var run = new SeriesRun("Mi Serie", Episodes(12));

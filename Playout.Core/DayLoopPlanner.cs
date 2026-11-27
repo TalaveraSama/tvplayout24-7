@@ -30,6 +30,9 @@ public static class DayLoopPlanner
 
     public static string WeekLabel(DateTime date) => "Lo más pegado " + date.ToString("dddd", System.Globalization.CultureInfo.InvariantCulture);
 
+    /// <summary>Hora corta que se muestra junto a cada programa en la parrilla.</summary>
+    public static string ClockLabel(DateTime starts) => starts.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
     public static IReadOnlyList<ScheduleClip> OrderByChart(IEnumerable<ScheduleClip> clips, IReadOnlyList<string> chart)
     {
         var items = clips.ToList();
@@ -64,7 +67,7 @@ public static class DayLoopPlanner
         IDictionary<string, int>? seriesCursors = null,
         IReadOnlyList<SeriesSlot>? seriesSlots = null)
     {
-        days = ClampDays(days);
+        days = Math.Clamp(days, 1, 400);
         musicHour = Math.Clamp(musicHour, 0, 23);
         adultStartHour = Math.Clamp(adultStartHour, 0, 23);
         seriesPasses = Math.Clamp(seriesPasses, 1, 12);
@@ -130,27 +133,49 @@ public static class DayLoopPlanner
             }
             else if (series is { Count: > 0 })
             {
-                var active = series.Where(run => run.Episodes.Count > cursors.GetValueOrDefault(run.Name)).ToList();
+                // Ruta tradicional: cada pase emite los siguientes capítulos y, al terminar la lista,
+                // continúa desde el primero (carrusel). El cursor avanza lo emitido en la jornada.
                 var daily = new Dictionary<string, List<ScheduleClip>>(StringComparer.OrdinalIgnoreCase);
-                foreach (var run in active)
+                var dailyFirst = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var run in series)
                 {
-                    var index = cursors.GetValueOrDefault(run.Name);
-                    daily[run.Name] = run.Episodes.Skip(index).Take(Math.Min(seriesEpisodes, run.Episodes.Count - index)).ToList();
-                    dailyNewEpisodes[run.Name] = daily[run.Name].Count;
+                    if (run.Episodes.Count == 0)
+                        continue;
+                    var count = run.Episodes.Count;
+                    var baseIndex = ((cursors.GetValueOrDefault(run.Name) % count) + count) % count;
+                    var firstPass = run.Episodes.Skip(baseIndex)
+                        .Concat(run.Episodes.Take(baseIndex))
+                        .Take(seriesEpisodes)
+                        .ToList();
+                    daily[run.Name] = firstPass;
+                    dailyFirst[run.Name] = baseIndex;
+                    dailyNewEpisodes[run.Name] = seriesPasses * seriesEpisodes % count;
                 }
                 for (var pass = 0; pass < seriesPasses; pass++)
                 {
                     var at = dayStart.Date.AddHours(DayStartHour + pass * 24d / seriesPasses);
                     if (at < dayStart)
                         at = at.AddDays(1);
-                    foreach (var run in active)
+                    foreach (var run in series)
                     {
-                        var episodes = daily[run.Name];
-                        var repeat = seriesRepeatInDay && pass > 0;
-                        var block = repeat ? episodes.Take(1).ToList() : pass == 0 ? episodes : episodes.Skip(Math.Min(pass * episodes.Count, episodes.Count)).ToList();
-                        if (block.Count == 0)
+                        if (!daily.TryGetValue(run.Name, out var firstPass) || firstPass.Count == 0)
                             continue;
-                        var firstEpisode = cursors.GetValueOrDefault(run.Name) + 1 + (repeat ? 0 : Math.Min(pass * episodes.Count, episodes.Count - 1));
+                        var count = run.Episodes.Count;
+                        var baseIndex = dailyFirst[run.Name];
+                        var repeat = seriesRepeatInDay && pass > 0;
+                        var block = new List<ScheduleClip>();
+                        if (repeat)
+                        {
+                            block.Add(firstPass[0]);
+                        }
+                        else
+                        {
+                            for (var offset = 0; offset < seriesEpisodes; offset++)
+                                block.Add(run.Episodes[(baseIndex + pass * seriesEpisodes + offset) % count]);
+                        }
+                        var firstEpisode = (baseIndex + pass * seriesEpisodes) % count + 1;
+                        if (repeat)
+                            firstEpisode = baseIndex % count + 1;
                         dayBlocks.Add((at, block, run.Name, firstEpisode, pass, repeat));
                     }
                 }
@@ -224,7 +249,7 @@ public static class DayLoopPlanner
                     mixNextMusic = movies.Count > 0;
                     continue;
                 }
-                if (movies.Count == 0 || gap < MinMovieGapSeconds || blockIndex < dayBlocks.Count)
+                if (movies.Count == 0 || gap < MinMovieGapSeconds)
                 {
                     cursor = gapEnd;
                     continue;
@@ -237,17 +262,13 @@ public static class DayLoopPlanner
                     cursor = gapEnd;
                     continue;
                 }
-                if (dayBlocks.Count > 0 && blockIndex >= dayBlocks.Count && slots.Skip(daySlotStartIndex).Any(item => item.Kind == "Película"))
-                {
-                    cursor = gapEnd;
-                    continue;
-                }
                 var movie = pool[isNight && late.Count > 0 ? lateIndex++ % pool.Count : familyIndex++ % pool.Count];
                 var knownMovie = movie.Seconds > 60;
                 var fullLength = knownMovie ? movie.Seconds : 90 * 60;
+                // La película entra completa; si no cabe antes del próximo programa fijo,
+                // se emite desde el inicio y se corta justo al llegar a la hora de la serie.
                 var scheduledLength = Math.Min(fullLength, gap);
-                var inPoint = knownMovie ? fullLength - scheduledLength : 0;
-                slots.Add(new ScheduleSlot(movie.Path, "Película", cursor, knownMovie ? fullLength : 0, "", inPoint, "", 0, "Relleno"));
+                slots.Add(new ScheduleSlot(movie.Path, "Película", cursor, knownMovie ? scheduledLength : 0, "", 0, "", 0, "Relleno"));
                 cursor = cursor.AddSeconds(scheduledLength);
                 mixNextMusic = true;
             }
@@ -255,13 +276,19 @@ public static class DayLoopPlanner
             foreach (var pair in dailyNewEpisodes)
             {
                 var baseIndex = cursors.GetValueOrDefault(pair.Key);
-                var emittedEpisodeNumbers = slots.Skip(daySlotStartIndex)
+                if (!explicitSlots)
+                {
+                    var total = series!.FirstOrDefault(run => run.Name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase))?.Episodes.Count ?? 0;
+                    cursors[pair.Key] = total > 0 ? (baseIndex + pair.Value) % total : baseIndex;
+                    continue;
+                }
+                var emitted = slots.Skip(daySlotStartIndex)
                     .Where(item => item.Kind == "Serie" && item.SeriesName.Equals(pair.Key, StringComparison.OrdinalIgnoreCase))
                     .Select(item => item.EpisodeNumber)
                     .Where(number => number > baseIndex && number <= baseIndex + pair.Value)
                     .Distinct()
                     .Count();
-                cursors[pair.Key] = baseIndex + emittedEpisodeNumbers;
+                cursors[pair.Key] = baseIndex + emitted;
             }
         }
 

@@ -51,7 +51,6 @@ public sealed class SeriesWindow : Window
         DockPanel.SetDock(buttons, Dock.Bottom);
         var accept = new Button { Content = "Aceptar", Padding = new Thickness(16, 6, 16, 6), Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = "Cancelar", Padding = new Thickness(16, 6, 16, 6), IsCancel = true };
-        _list.ItemsSource = _slots.Select(ToLabel).ToList();
         accept.Click += (_, _) => Commit();
         buttons.Children.Add(accept);
         buttons.Children.Add(cancel);
@@ -205,7 +204,14 @@ public sealed class SeriesWindow : Window
 
     private void Commit()
     {
-        SaveSelected();
+        // Guardar solo la fila seleccionada; con la lista vacía se acepta sin cambios.
+        if (_list.SelectedIndex >= 0 && _list.SelectedIndex < _slots.Count)
+        {
+            var before = _slots.Count;
+            SaveSelected();
+            if (_slots.Count < before)
+                return;
+        }
         Result = _slots.ToList();
         DialogResult = true;
     }
